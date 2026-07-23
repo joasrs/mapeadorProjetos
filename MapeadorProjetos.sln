@@ -1,0 +1,25 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36301.6 d17.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MapeadorProjetos", "MapeadorProjetos.csproj", "{3AAFCBC4-8F51-4ADE-9158-80F6BD175517}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{3AAFCBC4-8F51-4ADE-9158-80F6BD175517}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3AAFCBC4-8F51-4ADE-9158-80F6BD175517}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3AAFCBC4-8F51-4ADE-9158-80F6BD175517}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3AAFCBC4-8F51-4ADE-9158-80F6BD175517}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {F3634226-979C-4947-A6D0-4AAD7B5122A1}
+	EndGlobalSection
+EndGlobal
