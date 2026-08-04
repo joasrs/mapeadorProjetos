@@ -1,4 +1,5 @@
-﻿using MapeadorProjetos.Domain;
+﻿using MapeadorProjetos.Domain.Enum;
+using MapeadorProjetos.Domain.Modelos;
 using MapeadorProjetos.Infra;
 using MapeadorProjetos.Properties;
 using Mask;
@@ -8,7 +9,6 @@ namespace MapeadorProjetos;
 
 public class Mapeador : IDisposable
 {
-    private IEnumerable<string>? _arquivosIgnorar;
     private readonly Lazy<Random> _random = new();
     private ContextMenuStrip? contextMenu1;
     private NotifyIcon? notifyIcon1;
@@ -56,6 +56,8 @@ public class Mapeador : IDisposable
     private void GerarNotifyIcon()
     {
         CarregarMapeadorProjetosIgnore();
+
+        CarregarArquivosExtensoesProjeto();
 
         if (contextMenu1 == null) contextMenu1 = new ContextMenuStrip();
         contextMenu1.Items.Clear();
@@ -164,33 +166,40 @@ public class Mapeador : IDisposable
 
     private void CarregarMapeadorProjetosIgnore()
     {
-        var arquivo = Path.Join(Environment.CurrentDirectory, "mapeador_projetos.ignore");
-        List<string>? arquivosIgnorar = new List<string>();
-        if (File.Exists(arquivo))
-        {
-            File.ReadAllLines(arquivo)?
-                .ToList()?
-                .ForEach(l => arquivosIgnorar.AddRange(l.Split(",").Select(j => j.Trim())));
-        }
-        else
-        {
-            arquivosIgnorar = new List<string>
-            {
-               ".vs",
-               ".git",
-               ".sonarlint",
-               "\\bin",
-               "\\obj",
-               "\\Properties",
-               "\\node_modules",
-               "\\ref",
-               "\\packages",
-            };
+        if((_dadosDb?.ArquivosIgnorar?.Count ?? 0) > 0)
+            return;
 
-            File.WriteAllText(arquivo, string.Join(",", arquivosIgnorar));
-        }
+        _dadosDb?.ArquivosIgnorar = new List<string>
+        {
+            ".vs",
+            ".git",
+            ".sonarlint",
+            "\\bin",
+            "\\obj",
+            "\\Properties",
+            "\\node_modules",
+            "\\ref",
+            "\\packages",
+        };
 
-        _arquivosIgnorar = arquivosIgnorar;
+        Repositorio.SalvarDadosDb(_dadosDb!);
+    }
+
+    private void CarregarArquivosExtensoesProjeto()
+    {
+        if((_dadosDb?.ArquivosExtensoesProjetos?.Count ?? 0) > 0)
+            return;
+
+        string[] padroesDotNet = { "*.sln", "*.slnx" };
+        string[] padroesVsCode = { ".env.development", "package.json" };
+
+        _dadosDb?.ArquivosExtensoesProjetos = new List<ArquivosExtensoesProjeto>
+        {
+            new ArquivosExtensoesProjeto { TipoProjeto = TipoProjetoEnum.DotNet, ArquivosExtensoes = ["*.sln", "*.slnx"] },
+            new ArquivosExtensoesProjeto { TipoProjeto = TipoProjetoEnum.VsCode, ArquivosExtensoes = [".env.development", "package.json"] },
+        };
+
+        Repositorio.SalvarDadosDb(_dadosDb!);
     }
 
     private ToolStripMenuItem GerarToolStrip(string texto, Image? imagem = null, EventHandler? onClick = null, ContextMenuStrip? contextMenuStripDropDown = null)
@@ -272,7 +281,7 @@ public class Mapeador : IDisposable
         else
         {
             var parent = Directory.GetParent(solucaoVsCode!);
-            item = GerarToolStrip(parent!.Name, iconSolucaoVsCode, (sender, e) => Process.Start(new ProcessStartInfo("code") { Arguments = $"\"{parent.Name}\"", UseShellExecute = true }));
+            item = GerarToolStrip(parent!.Name, iconSolucaoVsCode, (sender, e) => Process.Start(new ProcessStartInfo("code") { Arguments = $"\"{parent.FullName}\"", UseShellExecute = true }));
         }
 
         item.DropDown = contextMenuTemp;
@@ -282,38 +291,40 @@ public class Mapeador : IDisposable
 
     private ContextMenuStrip? ProcessarDiretorio(string path, ContextMenuStrip? contextMenu = null)
     {
-        Directory
-            .GetDirectories(path)
-            .Where(d => !_arquivosIgnorar!.Any(a => d.EndsWith(a)))
-            .ToList()
-            .ForEach(d =>
+        var padroesDotNet = _dadosDb!.ArquivosExtensoesProjetos!.Where(p => p.TipoProjeto == TipoProjetoEnum.DotNet).SelectMany(p => p.ArquivosExtensoes!).ToArray();
+        var padroesVsCode = _dadosDb!.ArquivosExtensoesProjetos!.Where(p => p.TipoProjeto == TipoProjetoEnum.VsCode).SelectMany(p => p.ArquivosExtensoes!).ToArray();
+
+        foreach (var d in Directory.GetDirectories(path))
+        {
+            if (_dadosDb!.ArquivosIgnorar!.Any(d.EndsWith))
+                continue;
+
+            ToolStripMenuItem? item = null;
+
+            var solucao = padroesDotNet
+                .SelectMany(p => Directory.EnumerateFiles(d, p, SearchOption.TopDirectoryOnly))
+                .FirstOrDefault() ?? string.Empty;
+
+            var solucaoVsCode = padroesVsCode
+                .SelectMany(p => Directory.EnumerateFiles(d, p, SearchOption.TopDirectoryOnly))
+                .FirstOrDefault() ?? string.Empty;
+
+            if (File.Exists(solucao) || File.Exists(solucaoVsCode))
             {
-                ToolStripMenuItem? item = null;
+                item = GerarToolTipoSolucao(solucao, solucaoVsCode, Resources.dotnet_img, Resources.vscode);
+            }
+            else
+            {
+                var c = ProcessarDiretorio(d);
+                if (c != null) item = GerarToolStrip(Path.GetFileName(d), Resources.folder6, contextMenuStripDropDown: c);
+            }
 
-                string[] padroesDotNet = { "*.sln", "*.slnx" };
-
-                var solucao = padroesDotNet
-                    .SelectMany(p => Directory.EnumerateFiles(d, p, SearchOption.TopDirectoryOnly))
-                    .FirstOrDefault() ?? string.Empty;
-
-                var solucaoVsCode = Directory.EnumerateFiles(d, ".env.development", SearchOption.TopDirectoryOnly)?.FirstOrDefault() ?? string.Empty;
-
-                if(File.Exists(solucao) || File.Exists(solucaoVsCode))
-                {
-                    item = GerarToolTipoSolucao(solucao, solucaoVsCode, Resources.dotnet_img, Resources.vscode);
-                }
-                else
-                {
-                    var c = ProcessarDiretorio(d);
-                    if(c != null) item = GerarToolStrip(Path.GetFileName(d), Resources.folder6, contextMenuStripDropDown:c);
-                }
-
-                if(item != null)
-                {
-                    if (contextMenu == null) contextMenu = new ContextMenuStrip();
-                    contextMenu.Items.Add(item);
-                }
-            });
+            if (item != null)
+            {
+                if (contextMenu == null) contextMenu = new ContextMenuStrip();
+                contextMenu.Items.Add(item);
+            }
+        }
 
         return contextMenu;
     }

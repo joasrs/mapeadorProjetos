@@ -1,4 +1,4 @@
-﻿using MapeadorProjetos.Domain;
+﻿using MapeadorProjetos.Domain.Modelos;
 using Newtonsoft.Json;
 
 namespace MapeadorProjetos.Infra
